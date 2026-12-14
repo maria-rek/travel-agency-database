@@ -1,0 +1,108 @@
+name: SQL Server scripts
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Run scripts on SQL Server 2022
+    runs-on: ubuntu-latest
+    env:
+      SA_PASSWORD: Test_Biuro_2026!
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Start SQL Server
+        run: |
+          docker run -d --name mssql \
+            -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="$SA_PASSWORD" \
+            -v "$GITHUB_WORKSPACE/SQL:/sql:ro" \
+            mcr.microsoft.com/mssql/server:2022-latest
+          for i in $(seq 1 60); do
+            SQLCMD=$(docker exec mssql bash -c 'ls /opt/mssql-tools18/bin/sqlcmd /opt/mssql-tools/bin/sqlcmd 2>/dev/null | head -1' || true)
+            if [ -n "$SQLCMD" ] && docker exec mssql "$SQLCMD" -S localhost -U sa -P "$SA_PASSWORD" -C -Q "SELECT 1" > /dev/null 2>&1; then
+              echo "SQLCMD=$SQLCMD" >> "$GITHUB_ENV"
+              echo "SQL Server is ready"
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs mssql
+          echo "::error::SQL Server did not start"
+          exit 1
+
+      - name: Prepare helper
+        run: |
+          cat > "$RUNNER_TEMP/sql.sh" <<'EOF'
+          # Runs sqlcmd; on an error prints the output and adds an error annotation with the SQL Server messages
+          sqlcmd_checked() {
+            local label="$1"; shift
+            local out
+            if ! out=$(docker exec mssql "$SQLCMD" -S localhost -U sa -P "$SA_PASSWORD" -C -b -I -f 65001 "$@" 2>&1); then
+              echo "$out"
+              echo "::error title=$label failed::$(grep -E 'Msg|Level|Line' <<< "$out" | head -20 | sed ':a;N;$!ba;s/\n/%0A/g')"
+              return 1
+            fi
+            echo "$out"
+          }
+          # Runs a script from SQL/
+          run_sql() { sqlcmd_checked "$1" -i "/sql/$1"; }
+          # Runs one query in biuro_podrozy
+          run_query() { sqlcmd_checked "query" -d biuro_podrozy -Q "$1"; }
+          EOF
+
+      - name: Create schema
+        run: |
+          source "$RUNNER_TEMP/sql.sh"
+          run_sql create.sql
+
+      - name: Load sample data
+        run: |
+          source "$RUNNER_TEMP/sql.sh"
+          run_sql insert.sql | tail -n 3
+
+      - name: Check data and Polish characters
+        run: |
+          source "$RUNNER_TEMP/sql.sh"
+          run_query "SET NOCOUNT ON;
+            IF (SELECT COUNT(*) FROM Rezerwacje) <> 27 THROW 50100, 'Expected 27 reservations', 1;
+            IF (SELECT COUNT(*) FROM Terminy) <> 28 THROW 50101, 'Expected 28 terms', 1;
+            IF NOT EXISTS (SELECT 1 FROM Dane_Osobowe WHERE Nazwisko = N'Wi' + NCHAR(347) + N'niewski') THROW 50102, 'Polish characters in names were not stored correctly', 1;
+            IF NOT EXISTS (SELECT 1 FROM Platnosci WHERE Status_platnosci = N'nieop' + NCHAR(322) + N'acona') THROW 50103, 'Polish status values were not stored correctly', 1;
+            SELECT CAST(DATABASEPROPERTYEX('biuro_podrozy', 'Collation') AS VARCHAR(50)) AS DatabaseCollation,
+                   CAST(SERVERPROPERTY('Collation') AS VARCHAR(50)) AS ServerCollation;"
+
+      - name: Run queries
+        run: |
+          source "$RUNNER_TEMP/sql.sh"
+          run_sql zapytania.sql
+          run_sql scenariusze.sql
+
+      - name: Business rules reject invalid data
+        run: |
+          source "$RUNNER_TEMP/sql.sh"
+          out=$(run_sql triggers_test.sql)
+          echo "$out"
+          grep 'Odrzucono' <<< "$out" | while read -r line; do echo "::notice title=Trigger test::$line"; done
+          test "$(grep -c 'Odrzucono' <<< "$out")" -eq 4
+          ! grep -q 'NIE zadziałała' <<< "$out"
+
+      - name: Cascade demos leave data unchanged
+        run: |
+          source "$RUNNER_TEMP/sql.sh"
+          run_sql delete_cascade.sql
+          run_sql update_cascade.sql
+          run_query "SET NOCOUNT ON;
+            IF (SELECT COUNT(*) FROM Rezerwacje) <> 27 THROW 50110, 'Reservations changed after cascade demos', 1;
+            IF NOT EXISTS (SELECT 1 FROM Transporty WHERE Numer_transportu = 'BUS101') THROW 50111, 'Transport changed after cascade demos', 1;"
+
+      - name: Scripts can be run again after drop.sql
+        run: |
+          source "$RUNNER_TEMP/sql.sh"
+          run_sql drop.sql
+          run_sql create.sql
+          run_sql insert.sql | tail -n 3
+          run_query "SET NOCOUNT ON; IF (SELECT COUNT(*) FROM Rezerwacje) <> 27 THROW 50120, 'Expected 27 reservations after reload', 1;"

@@ -1,6 +1,9 @@
 USE biuro_podrozy;
 GO
 
+DROP VIEW IF EXISTS V_SzczegolyOferty;
+DROP VIEW IF EXISTS V_DostepnoscTerminow;
+
 DROP TABLE IF EXISTS Rezerwacje_Transporty;
 DROP TABLE IF EXISTS Rezerwacje_Uczestnicy;
 DROP TABLE IF EXISTS Platnosci;
