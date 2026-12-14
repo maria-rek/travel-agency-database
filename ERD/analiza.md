@@ -59,6 +59,8 @@ Specjalista ds. logistyki i produktu wyszukuje dane kontaktowe pilota przypisane
 
 ## e) Przykładowe zapytania w języku naturalnym
 
+Zapytania z tej sekcji są zaimplementowane w pliku `SQL/scenariusze.sql`, a parametry X, Y, Z, W są tam zmiennymi z przykładowymi wartościami.
+
 **Zapytanie 1**  
 Wyświetl nazwy wycieczek, nazwy hoteli, daty wyjazdu oraz liczbę dostępnych miejsc dla wszystkich terminów, w których kraj destynacji jest równy **X**, a standard hotelu wynosi **Y**, pod warunkiem, że liczba dostępnych miejsc jest większa od zera.
 
@@ -92,3 +94,4 @@ Wyświetl imię, nazwisko, numer telefonu oraz adres e-mail pilota, który jest 
 - Cena wycieczki zapisana w rezerwacji (`Cena_calkowita`) jest ostateczna. Jeśli później biuro zmieni cennik w tabeli „Zakwaterowanie”, nie wpływa to na stare rezerwacje (nie przechowujemy historii zmian cen).
 - Zakładamy, że nazwy miast w ofercie się nie powtarzają. Dlatego w tabeli „Transporty” jako miejsce startowe i docelowe zapisujemy samą nazwę miasta, bez konieczności podawania kraju.
 - System odnotowuje, że dana rezerwacja korzysta z transportu, ale nie przydzielamy konkretnych numerów foteli.
+- Konkretne pojazdy (np. autokary) nie są przypisywane do terminów, więc system nie sprawdza ich dostępności. Pilnuje natomiast, żeby ten sam pilot nie prowadził dwóch terminów w tym samym czasie i żeby liczba uczestników nie przekroczyła puli miejsc w terminie.
