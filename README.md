@@ -1,5 +1,7 @@
 # Travel Agency Database System
 
+[![SQL Server scripts](https://github.com/maria-rek/travel-agency-database/actions/workflows/sql-tests.yml/badge.svg)](https://github.com/maria-rek/travel-agency-database/actions/workflows/sql-tests.yml)
+
 Relational database project modeling a travel agency management system using a normalized relational schema. The system includes trips, destinations, hotels, reservations, payments, transport, and tour guides.
 
 ---
@@ -141,12 +143,13 @@ Example result of query 3 in `SQL/zapytania.sql` (top clients by spending on com
 | `ERD/analiza.md` | Business analysis (in Polish) |
 | `ERD/baza.erdc` | ERD model source file |
 | `ERD/diagram_erd.png` | ERD diagram |
+| `.github/workflows/sql-tests.yml` | Automated test run on SQL Server 2022 |
 
 ---
 
 ## Setup
 
-Run the scripts in SQL Server Management Studio, Azure Data Studio or `sqlcmd`, in this order:
+Run the scripts in SQL Server Management Studio, VS Code with the MSSQL extension or `sqlcmd`, in this order:
 
 1. `SQL/create.sql` – creates the `biuro_podrozy` database (Polish collation), tables, indexes, view and triggers
 2. `SQL/insert.sql` – loads the sample data
@@ -162,6 +165,10 @@ sqlcmd -S localhost -E -f 65001 -i SQL/insert.sql
 Optional:
 - `SQL/triggers_test.sql`, `SQL/delete_cascade.sql` and `SQL/update_cascade.sql` demonstrate the rules and cascades; they do not change the data.
 - `SQL/drop.sql` removes all objects.
+
+### Automated Tests
+
+GitHub Actions runs all scripts on SQL Server 2022 for every pull request and every push to `main`: it creates the schema, loads the sample data, checks that Polish characters are stored correctly, runs all queries, confirms that the business rules reject invalid data, and reloads everything after `drop.sql`.
 
 ---
 Project for the *Database Systems* course (2025/2026) at Gdańsk University of Technology.
