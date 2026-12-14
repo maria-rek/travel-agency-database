@@ -173,9 +173,9 @@ CREATE TABLE Platnosci (
     Id_rezerwacji INT NOT NULL UNIQUE REFERENCES Rezerwacje(Id_rezerwacji) ON DELETE CASCADE,
 
     CONSTRAINT CK_Platnosci_Logika CHECK (
-        (Status_platnosci = 'nieopłacona' AND Metoda_platnosci IS NULL)
+        (Status_platnosci = 'nieopłacona' AND Metoda_platnosci IS NULL AND Data_wplaty IS NULL)
         OR
-        (Status_platnosci = 'opłacona' AND Metoda_platnosci IN ('gotówka', 'karta', 'przelew'))
+        (Status_platnosci = 'opłacona' AND Metoda_platnosci IN ('gotówka', 'karta', 'przelew') AND Data_wplaty IS NOT NULL)
     )
 );
 GO

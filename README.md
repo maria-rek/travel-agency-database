@@ -19,6 +19,8 @@ The schema supports:
 
 The design focuses on data consistency and referential integrity.
 
+**Technology:** Microsoft SQL Server (T-SQL), version 2016 SP1 or newer.
+
 ---
 
 ## Entity–Relationship Model
@@ -92,9 +94,13 @@ The schema follows relational normalization principles and avoids partial and tr
 
 ## Setup
 
-1. Execute `create.sql`
-2. Execute `insert.sql`
-3. Run queries from `zapytania.sql`
+Run the scripts in SQL Server Management Studio, Azure Data Studio or `sqlcmd`, in this order:
+
+1. Execute `SQL/create.sql` (creates the `biuro_podrozy` database and its tables)
+2. Execute `SQL/insert.sql`
+3. Run queries from `SQL/zapytania.sql`
+
+All people in the sample data are fictional.
 
 Optional:
 - Use cascade scripts for referential behavior testing.

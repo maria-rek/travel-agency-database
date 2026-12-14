@@ -1,5 +1,7 @@
+USE biuro_podrozy;
 GO
-CREATE VIEW V_SzczegolyOferty AS
+
+CREATE OR ALTER VIEW V_SzczegolyOferty AS
 SELECT
     w.Kod_wycieczki,
     w.Nazwa AS Nazwa_Wycieczki,
@@ -17,8 +19,8 @@ GO
 
 
 /* ZAPYTANIE 1:
-   Wyświetl nazwę wycieczki, kraj, nazwę hotelu oraz cenę za osobę.
-   dla ofert 5-gwiazdkowych. Wyniki posortuj malejąco według całkowitego kosztu, 
+   Wyświetl nazwę wycieczki, kraj, nazwę hotelu, czas trwania oraz cenę za osobę
+   dla ofert 5-gwiazdkowych z ceną powyżej 5000 zł. Wyniki posortuj malejąco według ceny za osobę,
    aby przygotować ranking najbardziej ekskluzywnych i najdroższych wyjazdów w ofercie.
 */
 SELECT 
@@ -28,7 +30,7 @@ SELECT
     Czas_trwania,
     Cena_za_osobe
 FROM V_SzczegolyOferty
-WHERE Standard >= 5 
+WHERE Standard = 5
   AND Cena_za_osobe > 5000
 ORDER BY Cena_za_osobe DESC;
 
@@ -67,7 +69,7 @@ FROM Klienci k
 JOIN Dane_Osobowe do ON k.Id_osoby = do.Id_osoby
 JOIN Rezerwacje r ON k.Id_osoby = r.Id_osoby
 WHERE r.Status_rezerwacji = 'zrealizowana'
-GROUP BY do.Imie, do.Nazwisko, k.Login
+GROUP BY k.Id_osoby, do.Imie, do.Nazwisko, k.Login
 ORDER BY Suma_Wydatkow DESC, Liczba_Zrealizowanych_Wycieczek DESC;
 
 
@@ -83,7 +85,7 @@ SELECT
 FROM Piloci p
 JOIN Terminy t ON p.Id_pilota = t.Id_pilota
 WHERE t.Status_terminu <> 'odwołany'
-GROUP BY p.Imie, p.Nazwisko
+GROUP BY p.Id_pilota, p.Imie, p.Nazwisko
 HAVING COUNT(t.Id_terminu) > 2
 ORDER BY Liczba_Terminow DESC;
 
@@ -112,20 +114,28 @@ ORDER BY p.Data_planowana ASC;
 /* ZAPYTANIE 6:
    Wyświetl nazwę kraju docelowego oraz obliczony średni wiek klientów, 
    którzy dokonali rezerwacji do tego kraju. 
-   Wyniki pogrupuj według kraju, aby umożliwić działowi marketingu dokładniejsze dopasowanie 
+   Wyniki pogrupuj według kraju, aby umożliwić działowi marketingu dokładniejsze dopasowanie
    treści reklamowych do grupy docelowej.
+   Każdy klient jest liczony raz na kraj, a wiek liczony jest co do dnia.
 */
-SELECT 
-    d.Kraj,
-    CAST(AVG(DATEDIFF(YEAR, do.Data_urodzenia, GETDATE()) * 1.0) AS INT) AS Sredni_Wiek_Klienta
-FROM Rezerwacje r
-JOIN Klienci k ON r.Id_osoby = k.Id_osoby
-JOIN Dane_Osobowe do ON k.Id_osoby = do.Id_osoby
-JOIN Terminy t ON r.Id_terminu = t.Id_terminu
-JOIN Zakwaterowanie z ON t.Kod_wycieczki = z.Kod_wycieczki AND t.Id_hotelu = z.Id_hotelu
-JOIN Wycieczki w ON z.Kod_wycieczki = w.Kod_wycieczki
-JOIN Destynacje d ON w.Id_destynacji = d.Id_destynacji
-GROUP BY d.Kraj;
+SELECT
+    Kraj,
+    CAST(AVG(Wiek * 1.0) AS INT) AS Sredni_Wiek_Klienta
+FROM (
+    SELECT DISTINCT
+        d.Kraj,
+        k.Id_osoby,
+        DATEDIFF(YEAR, do.Data_urodzenia, GETDATE())
+            - CASE WHEN DATEADD(YEAR, DATEDIFF(YEAR, do.Data_urodzenia, GETDATE()), do.Data_urodzenia) > CAST(GETDATE() AS DATE)
+                   THEN 1 ELSE 0 END AS Wiek
+    FROM Rezerwacje r
+    JOIN Klienci k ON r.Id_osoby = k.Id_osoby
+    JOIN Dane_Osobowe do ON k.Id_osoby = do.Id_osoby
+    JOIN Terminy t ON r.Id_terminu = t.Id_terminu
+    JOIN Wycieczki w ON t.Kod_wycieczki = w.Kod_wycieczki
+    JOIN Destynacje d ON w.Id_destynacji = d.Id_destynacji
+) AS Klienci_Kraju
+GROUP BY Kraj;
 
 
 /* ZAPYTANIE 7:
@@ -185,7 +195,7 @@ ORDER BY z.Cena_za_osobe ASC;
 
 
 /* ZAPYTANIE 10:
-   Wyświetl numer transportu, datę wyjazdu oraz liczbę pasażerów dla kursów odbywających się w sezonie 2025.
+   Wyświetl numer transportu, datę wyjazdu oraz liczbę pasażerów dla kursów odbywających się w sezonie 2025,
    w celu weryfikacji obłożenia autokarów/samolotów w danym okresie.
 */
 SELECT 
