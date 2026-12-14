@@ -1,16 +1,19 @@
 USE biuro_podrozy;
 GO
 
-SELECT * FROM Rezerwacje_Transporty WHERE Numer_transportu = 'BUS666';
-SELECT * FROM Transporty WHERE Numer_transportu = 'BUS666';
+/* Zmiana numeru transportu kaskadowo aktualizuje powiązania w Rezerwacje_Transporty.
+   Skrypt działa w transakcji wycofywanej na końcu, więc dane testowe się nie zmieniają.
+*/
+BEGIN TRANSACTION;
+
+SELECT * FROM Transporty WHERE Numer_transportu = 'BUS101';
+SELECT * FROM Rezerwacje_Transporty WHERE Numer_transportu = 'BUS101';
 
 UPDATE Transporty
-SET Numer_transportu = 'BUSSS'
-WHERE Numer_transportu = 'BUS666';
+SET Numer_transportu = 'BUS101A'
+WHERE Numer_transportu = 'BUS101';
 
-SELECT * FROM Rezerwacje_Transporty WHERE Numer_transportu = 'BUSSS';
-SELECT * FROM Transporty WHERE Numer_transportu = 'BUSSS';
+SELECT * FROM Transporty WHERE Numer_transportu = 'BUS101A';
+SELECT * FROM Rezerwacje_Transporty WHERE Numer_transportu = 'BUS101A';
 
-UPDATE Transporty
-SET Numer_transportu = 'BUS666'
-WHERE Numer_transportu = 'BUSSS';
+ROLLBACK TRANSACTION;

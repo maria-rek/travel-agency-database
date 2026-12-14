@@ -92,7 +92,7 @@ ORDER BY Liczba_Terminow DESC;
 
 /* ZAPYTANIE 5:
    Wyświetl dane kontaktowe klienta oraz kwotę zaległości dla nieopłaconych rezerwacji,
-   dla których termin płatności już minął. 
+   dla których termin płatności już minął. Anulowane rezerwacje są pomijane.
    Wyniki posortuj od najstarszych zaległości, aby ustalić kolejność działań windykacyjnych.
 */
 SELECT 
@@ -106,8 +106,9 @@ FROM Platnosci p
 JOIN Rezerwacje r ON p.Id_rezerwacji = r.Id_rezerwacji
 JOIN Klienci k ON r.Id_osoby = k.Id_osoby
 JOIN Dane_Osobowe do ON k.Id_osoby = do.Id_osoby
-WHERE p.Status_platnosci = 'nieopłacona' 
+WHERE p.Status_platnosci = 'nieopłacona'
   AND p.Data_planowana < CAST(GETDATE() AS DATE)
+  AND r.Status_rezerwacji <> 'anulowana'
 ORDER BY p.Data_planowana ASC;
 
 
@@ -195,18 +196,21 @@ ORDER BY z.Cena_za_osobe ASC;
 
 
 /* ZAPYTANIE 10:
-   Wyświetl numer transportu, datę wyjazdu oraz liczbę pasażerów dla kursów odbywających się w sezonie 2025,
-   w celu weryfikacji obłożenia autokarów/samolotów w danym okresie.
+   Wyświetl numer transportu, datę wyjazdu oraz liczbę pasażerów dla kursów odbywających się w wybranym sezonie (@Rok),
+   w celu weryfikacji obłożenia autokarów/samolotów w danym okresie. Anulowane rezerwacje nie są liczone.
 */
-SELECT 
+DECLARE @Rok INT = 2026;
+
+SELECT
     tr.Numer_transportu,
     tr.Data_wyjazdu,
-    COUNT(u.Id_osoby) AS Liczba_Pasazerow
+    COUNT(ru.Id_osoby) AS Liczba_Pasazerow
 FROM Transporty tr
 JOIN Rezerwacje_Transporty rt ON tr.Numer_transportu = rt.Numer_transportu
 JOIN Rezerwacje r ON rt.Id_rezerwacji = r.Id_rezerwacji
 JOIN Rezerwacje_Uczestnicy ru ON r.Id_rezerwacji = ru.Id_rezerwacji
-JOIN Uczestnicy u ON ru.Id_osoby = u.Id_osoby
-WHERE tr.Data_wyjazdu BETWEEN '2025-01-01' AND '2025-12-31'
+WHERE tr.Data_wyjazdu >= DATEFROMPARTS(@Rok, 1, 1)
+  AND tr.Data_wyjazdu < DATEFROMPARTS(@Rok + 1, 1, 1)
+  AND r.Status_rezerwacji <> 'anulowana'
 GROUP BY tr.Numer_transportu, tr.Data_wyjazdu
 ORDER BY tr.Data_wyjazdu ASC, Liczba_Pasazerow DESC;
